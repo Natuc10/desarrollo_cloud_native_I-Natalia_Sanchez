@@ -1,0 +1,54 @@
+# Ejecutar DESPUES de levantar Kafka. El perfil full requiere RabbitMQ EV3.
+name: pedidos360-ep5
+x-kafka-env: &kafka-env
+  KAFKA_BOOTSTRAP_SERVERS: kafka-1:29092,kafka-2:29092,kafka-3:29092
+  SERVER_ADDRESS: 0.0.0.0
+
+services:
+  kafka-processor:
+    build: ./ms-pedidos360-kafka
+    container_name: pedidos360-kafka-processor
+    environment:
+      <<: *kafka-env
+      KAFKA_STREAMS_STATE_DIR: /tmp/pedidos360-kafka-streams
+    ports:
+      - "127.0.0.1:8085:8085"
+    volumes:
+      - kafka_streams_state:/tmp/pedidos360-kafka-streams
+    networks: [kafka-net]
+    restart: unless-stopped
+
+  kafka-admin:
+    build: ./ms-pedidos360-kafka-admin
+    container_name: pedidos360-kafka-admin
+    environment:
+      <<: *kafka-env
+    ports:
+      - "127.0.0.1:8088:8088"
+    networks: [kafka-net]
+    restart: unless-stopped
+
+  bff:
+    profiles: ["full"]
+    build: ./ms-pedidos360-bff
+    container_name: pedidos360-bff-ep5
+    environment:
+      <<: *kafka-env
+      SPRING_RABBITMQ_ADDRESSES: rabbitmq-1:5672,rabbitmq-2:5672,rabbitmq-3:5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-ev3admin}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-ev3_local_demo}
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [kafka-net,rabbitmq-net]
+    restart: unless-stopped
+
+networks:
+  kafka-net:
+    external: true
+    name: pedidos360_kafka_net
+  rabbitmq-net:
+    external: true
+    name: pedidos360_pedidos360-mq
+
+volumes:
+  kafka_streams_state:
