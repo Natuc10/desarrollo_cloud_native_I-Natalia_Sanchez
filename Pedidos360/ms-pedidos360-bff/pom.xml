@@ -52,6 +52,12 @@
             <artifactId>spring-boot-starter-amqp</artifactId>
         </dependency>
 
+        <!-- Apache Kafka - EP5 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
+        </dependency>
+
         <!-- Dependencias de pruebas -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
