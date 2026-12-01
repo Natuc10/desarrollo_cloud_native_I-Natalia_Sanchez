@@ -21,6 +21,9 @@ jobs:
           cache-dependency-path: Pedidos360/${{ matrix.service }}/pom.xml
       - name: Maven build
         run: mvn -B -ntp -f Pedidos360/${{ matrix.service }}/pom.xml -DskipTests package
+      - name: Kafka unit tests
+        if: contains(matrix.service, 'ms-pedidos360-kafka')
+        run: mvn -B -ntp -f Pedidos360/${{ matrix.service }}/pom.xml test
   angular:
     runs-on: ubuntu-latest
     defaults:
