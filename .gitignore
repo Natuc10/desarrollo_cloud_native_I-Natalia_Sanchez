@@ -1,0 +1,13 @@
+# Artefactos locales (los .gitignore de Angular y cada servicio también aplican)
+**/target/
+**/node_modules/
+**/.angular/
+**/dist/
+**/.idea/
+**/.classpath
+**/.project
+**/.settings/
+*.log
+.env
+.env.*
+!.env.example
