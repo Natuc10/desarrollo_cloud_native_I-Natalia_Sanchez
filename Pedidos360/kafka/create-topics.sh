@@ -16,9 +16,11 @@ create_topic() {
 }
 create_topic "pedidos360.orders.created" 86400000 delete
 create_topic "pedidos360.orders.analytics" 3600000 delete
+create_topic "pedidos360.orders.analytics.DLT" 604800000 delete
 create_topic "pedidos360.orders.created.DLT" 604800000 delete
 create_topic "pedidos360.orders.metrics" 86400000 delete
 create_topic "pedidos360.load-test" 300000 delete
+create_topic "pedidos360.load-test.DLT" 604800000 delete
 kafka-configs --bootstrap-server "$BROKERS" --alter --entity-type topics --entity-name pedidos360.load-test \
   --add-config retention.bytes=52428800
 echo "Topicos EP5 configurados."

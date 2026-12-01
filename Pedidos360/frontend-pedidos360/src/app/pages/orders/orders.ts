@@ -473,7 +473,7 @@ export class Orders implements OnInit {
         scopes: [API_SCOPE]
       });
 
-      // El BFF validara el JWT y enviara el evento a RabbitMQ.
+      // El BFF validara el JWT y publicara eventos a RabbitMQ y Kafka.
       // Se agrega una marca de tiempo para identificar el evento en los logs.
       const respuesta = await firstValueFrom(
         this.http.post(
@@ -481,7 +481,8 @@ export class Orders implements OnInit {
           {
             orderId: `ORD-${nuevo.id}-${Date.now()}`,
             customerName: nuevo.cliente,
-            failureMode: 'OK'
+            failureMode: 'OK',
+            total: nuevo.total
           },
           {
             headers: {
