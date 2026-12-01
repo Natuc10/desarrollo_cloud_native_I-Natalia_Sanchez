@@ -1,0 +1,40 @@
+name: EP5 Java + Angular build
+on:
+  push:
+    branches: [feature/ep5-kafka]
+  pull_request:
+    branches: [main]
+jobs:
+  java:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [ms-pedidos360-bff, ms-pedidos360-notificaciones, ms-pedidos360-rabbitmq-admin, ms-pedidos360-kafka, ms-pedidos360-kafka-admin]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: Pedidos360/${{ matrix.service }}/pom.xml
+      - name: Maven build
+        run: mvn -B -ntp -f Pedidos360/${{ matrix.service }}/pom.xml -DskipTests package
+      - name: Kafka unit tests
+        if: contains(matrix.service, 'ms-pedidos360-kafka')
+        run: mvn -B -ntp -f Pedidos360/${{ matrix.service }}/pom.xml test
+  angular:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Pedidos360/frontend-pedidos360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: Pedidos360/frontend-pedidos360/package-lock.json
+      - run: npm ci
+      - run: npm run build
