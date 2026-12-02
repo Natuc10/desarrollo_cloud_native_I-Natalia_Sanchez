@@ -1,7 +1,8 @@
 # Un unico proyecto Docker Desktop: pedidos360
-# Reune Kafka ZooKeeper + tres brokers + Kafka UI y los microservicios EP5.
-# Los viejos docker-compose.kafka.yml y docker-compose.ep5-apps.yml siguen disponibles.
-# El perfil full requiere el cluster RabbitMQ existente en pedidos360_pedidos360-mq.
+# Arranque integrado del sistema completo: Angular, BFF con JWT, RabbitMQ EV3 y Kafka EP5.
+# Un solo grupo Docker Desktop; cada microservicio corre en su contenedor.
+# No combinar este archivo con los compose antiguos: comparten nombres y puertos.
+# Los volumenes nombrados reutilizan datos creados por los compose anteriores.
 name: pedidos360
 x-kafka-env: &kafka-env
   KAFKA_BOOTSTRAP_SERVERS: kafka-1:29092,kafka-2:29092,kafka-3:29092
@@ -14,8 +15,119 @@ x-broker-base: &broker-base
   networks:
     - kafka-net
   restart: unless-stopped
+  cpus: 0.85
 
 services:
+  rabbitmq-1:
+    image: rabbitmq:4.2-management
+    container_name: pedidos360-rabbitmq-1
+    hostname: rabbitmq-1
+    environment:
+      RABBITMQ_NODENAME: rabbit@rabbitmq-1
+      RABBITMQ_DEFAULT_USER: ev3admin
+      RABBITMQ_DEFAULT_PASS: ev3_local_demo
+      RABBITMQ_ERLANG_COOKIE: pedidos360_local_cookie_for_three_nodes
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq1_data:/var/lib/rabbitmq
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks: [pedidos360-mq]
+
+  rabbitmq-2:
+    image: rabbitmq:4.2-management
+    container_name: pedidos360-rabbitmq-2
+    hostname: rabbitmq-2
+    environment:
+      RABBITMQ_NODENAME: rabbit@rabbitmq-2
+      RABBITMQ_DEFAULT_USER: ev3admin
+      RABBITMQ_DEFAULT_PASS: ev3_local_demo
+      RABBITMQ_ERLANG_COOKIE: pedidos360_local_cookie_for_three_nodes
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+    ports:
+      - "127.0.0.1:5673:5672"
+      - "127.0.0.1:15673:15672"
+    volumes:
+      - rabbitmq2_data:/var/lib/rabbitmq
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    depends_on:
+      rabbitmq-1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks: [pedidos360-mq]
+
+  rabbitmq-3:
+    image: rabbitmq:4.2-management
+    container_name: pedidos360-rabbitmq-3
+    hostname: rabbitmq-3
+    environment:
+      RABBITMQ_NODENAME: rabbit@rabbitmq-3
+      RABBITMQ_DEFAULT_USER: ev3admin
+      RABBITMQ_DEFAULT_PASS: ev3_local_demo
+      RABBITMQ_ERLANG_COOKIE: pedidos360_local_cookie_for_three_nodes
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+    ports:
+      - "127.0.0.1:5674:5672"
+      - "127.0.0.1:15674:15672"
+    volumes:
+      - rabbitmq3_data:/var/lib/rabbitmq
+      - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    depends_on:
+      rabbitmq-1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks: [pedidos360-mq]
+
+
+  notificaciones:
+    build: ./ms-pedidos360-notificaciones
+    container_name: pedidos360-notificaciones
+    depends_on:
+      rabbitmq-1:
+        condition: service_healthy
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_RABBITMQ_ADDRESSES: rabbitmq-1:5672,rabbitmq-2:5672,rabbitmq-3:5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-ev3admin}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-ev3_local_demo}
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
+    ports:
+      - "127.0.0.1:8086:8086"
+    networks: [pedidos360-mq]
+    restart: unless-stopped
+
+  rabbitmq-admin:
+    build: ./ms-pedidos360-rabbitmq-admin
+    container_name: pedidos360-rabbitmq-admin
+    depends_on:
+      rabbitmq-1:
+        condition: service_healthy
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_RABBITMQ_ADDRESSES: rabbitmq-1:5672,rabbitmq-2:5672,rabbitmq-3:5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-ev3admin}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-ev3_local_demo}
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
+    ports:
+      - "127.0.0.1:8087:8087"
+    networks: [pedidos360-mq]
+    restart: unless-stopped
+
   zookeeper:
     image: confluentinc/cp-zookeeper:7.9.11
     container_name: pedidos360-zookeeper
@@ -24,6 +136,8 @@ services:
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
+      KAFKA_HEAP_OPTS: "-Xms64m -Xmx128m"
+      JVMFLAGS: "-Xms64m -Xmx128m"
     volumes:
       - zookeeper_data:/var/lib/zookeeper/data
       - zookeeper_log:/var/lib/zookeeper/log
@@ -51,11 +165,11 @@ services:
       KAFKA_NUM_PARTITIONS: 3
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      KAFKA_NUM_NETWORK_THREADS: 8
-      KAFKA_NUM_IO_THREADS: 8
+      KAFKA_NUM_NETWORK_THREADS: 3
+      KAFKA_NUM_IO_THREADS: 4
       KAFKA_LOG_RETENTION_HOURS: 24
       KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 60000
-      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+      KAFKA_HEAP_OPTS: "-Xms128m -Xmx384m"
     volumes:
       - kafka1_data:/var/lib/kafka/data
 
@@ -114,6 +228,7 @@ services:
       KAFKA_CLUSTERS_0_NAME: pedidos360-zookeeper
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-1:29092,kafka-2:29092,kafka-3:29092
       DYNAMIC_CONFIG_ENABLED: "false"
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
     networks:
       - kafka-net
     restart: unless-stopped
@@ -127,11 +242,15 @@ services:
     restart: unless-stopped
 
   kafka-processor:
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
     build: ./ms-pedidos360-kafka
     container_name: pedidos360-kafka-processor
     environment:
       <<: *kafka-env
       KAFKA_STREAMS_STATE_DIR: /tmp/pedidos360-kafka-streams
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx320m"
     ports:
       - "127.0.0.1:8085:8085"
     volumes:
@@ -140,17 +259,27 @@ services:
     restart: unless-stopped
 
   kafka-admin:
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
     build: ./ms-pedidos360-kafka-admin
     container_name: pedidos360-kafka-admin
     environment:
       <<: *kafka-env
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
     ports:
       - "127.0.0.1:8088:8088"
     networks: [kafka-net]
     restart: unless-stopped
 
   bff:
-    profiles: ["full"]
+    depends_on:
+      rabbitmq-1:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      notificaciones:
+        condition: service_started
     build: ./ms-pedidos360-bff
     container_name: pedidos360-bff-ep5
     environment:
@@ -158,20 +287,27 @@ services:
       SPRING_RABBITMQ_ADDRESSES: rabbitmq-1:5672,rabbitmq-2:5672,rabbitmq-3:5672
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-ev3admin}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-ev3_local_demo}
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
     ports:
       - "127.0.0.1:8080:8080"
-    networks: [kafka-net,rabbitmq-net]
+    networks: [kafka-net,pedidos360-mq]
     restart: unless-stopped
 
 networks:
   kafka-net:
     name: pedidos360_kafka_net
     driver: bridge
-  rabbitmq-net:
-    external: true
+  pedidos360-mq:
     name: pedidos360_pedidos360-mq
+    driver: bridge
 
 volumes:
+  rabbitmq1_data:
+    name: pedidos360_rabbitmq1_data
+  rabbitmq2_data:
+    name: pedidos360_rabbitmq2_data
+  rabbitmq3_data:
+    name: pedidos360_rabbitmq3_data
   kafka1_data:
     name: pedidos360-kafka_kafka1_data
   kafka2_data:
