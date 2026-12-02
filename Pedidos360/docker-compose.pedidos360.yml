@@ -118,6 +118,14 @@ services:
       - kafka-net
     restart: unless-stopped
 
+  angular:
+    build: ./frontend-pedidos360
+    container_name: pedidos360-angular
+    ports:
+      - "127.0.0.1:4200:80"
+    networks: [kafka-net]
+    restart: unless-stopped
+
   kafka-processor:
     build: ./ms-pedidos360-kafka
     container_name: pedidos360-kafka-processor
