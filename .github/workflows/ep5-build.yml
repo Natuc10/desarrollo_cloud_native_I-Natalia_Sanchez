@@ -1,10 +1,22 @@
 name: EP5 Java + Angular build
 on:
   push:
-    branches: [feature/ep5-kafka]
+    branches: [main, feature/ep5-kafka]
   pull_request:
     branches: [main]
 jobs:
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar Docker Compose integrado
+        run: docker compose -f Pedidos360/docker-compose.pedidos360.yml config --quiet
+      - name: Verificar servicios completos
+        run: |
+          services="$(docker compose -f Pedidos360/docker-compose.pedidos360.yml config --services)"
+          for service in angular bff rabbitmq-1 rabbitmq-2 rabbitmq-3 notificaciones rabbitmq-admin kafka-1 kafka-2 kafka-3 kafka-init kafka-ui kafka-processor kafka-admin zookeeper; do
+            echo "$services" | grep -qx "$service" || exit 1
+          done
   java:
     runs-on: ubuntu-latest
     strategy:

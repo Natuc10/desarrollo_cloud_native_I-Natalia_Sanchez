@@ -19,6 +19,7 @@ x-broker-base: &broker-base
 
 services:
   rabbitmq-1:
+    cpus: 0.6
     image: rabbitmq:4.2-management
     container_name: pedidos360-rabbitmq-1
     hostname: rabbitmq-1
@@ -42,6 +43,7 @@ services:
     networks: [pedidos360-mq]
 
   rabbitmq-2:
+    cpus: 0.6
     image: rabbitmq:4.2-management
     container_name: pedidos360-rabbitmq-2
     hostname: rabbitmq-2
@@ -68,6 +70,7 @@ services:
     networks: [pedidos360-mq]
 
   rabbitmq-3:
+    cpus: 0.6
     image: rabbitmq:4.2-management
     container_name: pedidos360-rabbitmq-3
     hostname: rabbitmq-3
@@ -95,6 +98,7 @@ services:
 
 
   notificaciones:
+    cpus: 0.5
     build: ./ms-pedidos360-notificaciones
     container_name: pedidos360-notificaciones
     depends_on:
@@ -112,6 +116,7 @@ services:
     restart: unless-stopped
 
   rabbitmq-admin:
+    cpus: 0.5
     build: ./ms-pedidos360-rabbitmq-admin
     container_name: pedidos360-rabbitmq-admin
     depends_on:
@@ -129,6 +134,7 @@ services:
     restart: unless-stopped
 
   zookeeper:
+    cpus: 0.5
     image: confluentinc/cp-zookeeper:7.9.11
     container_name: pedidos360-zookeeper
     hostname: zookeeper
@@ -216,6 +222,7 @@ services:
     restart: "no"
 
   kafka-ui:
+    cpus: 0.6
     image: ghcr.io/kafbat/kafka-ui:latest
     container_name: pedidos360-kafka-ui
     depends_on:
@@ -234,6 +241,7 @@ services:
     restart: unless-stopped
 
   angular:
+    cpus: 0.5
     build: ./frontend-pedidos360
     container_name: pedidos360-angular
     ports:
@@ -242,6 +250,7 @@ services:
     restart: unless-stopped
 
   kafka-processor:
+    cpus: 0.9
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -259,6 +268,7 @@ services:
     restart: unless-stopped
 
   kafka-admin:
+    cpus: 0.5
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -273,6 +283,7 @@ services:
     restart: unless-stopped
 
   bff:
+    cpus: 0.8
     depends_on:
       rabbitmq-1:
         condition: service_healthy
@@ -295,7 +306,6 @@ services:
 
 networks:
   kafka-net:
-    name: pedidos360_kafka_net
     driver: bridge
   pedidos360-mq:
     name: pedidos360_pedidos360-mq
